@@ -44,7 +44,7 @@ function github_release() {
     echo "File Path: $2"
     URL=${GIT_API_URL}/repos/${GIT_OWNER}/${GIT_REPO}/releases
     echo "Release URL: $URL"
-    OUTPUT=`curl -fs -H "Authorization: token $HELM_REPO_PASSWORD" -X POST $URL \
+    OUTPUT=`curl -H "Authorization: token $HELM_REPO_PASSWORD" -X POST $URL \
 -d "
 {
   \"tag_name\": \"$1\",
@@ -57,10 +57,13 @@ function github_release() {
     if [[ $? -eq 0 ]]; then
         echo "Release created for $1"
     else
-        echo "Error creating release for $1. Checking if release already exists..."
-        OUTPUT=`curl -fs -H "Authorization: token $HELM_REPO_PASSWORD" -X GET $URL/tags/$1`
+        echo "Error creating release for $1."
+        echo "$OUTPUT"
+        echo "Checking if release already exists..."
+        OUTPUT=`curl -H "Authorization: token $HELM_REPO_PASSWORD" -X GET $URL/tags/$1`
         if [[ $? -ne 0 ]]; then
             echo "Error: Unable to create release and no release already exists."
+            echo "$OUTPUT"
             exit 1
         fi
     fi
@@ -69,18 +72,18 @@ function github_release() {
     UPLOAD_URL_REPLACER="?name=$1.tgz"
     UPLOAD_URL_REPLACED=`echo ${UPLOAD_URL/\{?name,label\}/$UPLOAD_URL_REPLACER} | tr -d '"'`
     echo "Updated Upload URL: $UPLOAD_URL_REPLACED"
-    OUTPUT2=`curl -fs -H "Authorization: token $HELM_REPO_PASSWORD" -X POST -H "Content-Type: application/octet-stream" "$UPLOAD_URL_REPLACED" --upload-file "$2"`
+    OUTPUT2=`curl -H "Authorization: token $HELM_REPO_PASSWORD" -X POST -H "Content-Type: application/octet-stream" "$UPLOAD_URL_REPLACED" --upload-file "$2"`
     if [[ $? -eq 0 ]]; then
         echo "Chart ($1) uploaded to release"
     else
         echo "Error uploading chart to release ($1)"
-        echo $OUTPUT2
+        echo "$OUTPUT2"
         return
     fi
 }
 
 function github_download_index() {
-    OUTPUT=`curl -fs -H "Authorization: token $HELM_REPO_PASSWORD" -X GET $INDEX_URL?ref=${HELM_INDEX_BRANCH}`
+    OUTPUT=`curl -H "Authorization: token $HELM_REPO_PASSWORD" -X GET $INDEX_URL?ref=${HELM_INDEX_BRANCH}`
     if [[ $? -eq 0 ]]; then
         echo "Retrieved current index.yaml"
     else
@@ -94,7 +97,7 @@ function github_download_index() {
 function github_upload_index() {
     # this must use the openssl base64 to ensure its all on one consistent line
     # Otherwise you will get a 400 bad request fro GitHub
-    curl -fs -H "Authorization: token $HELM_REPO_PASSWORD" -X PUT $INDEX_URL \
+    curl -H "Authorization: token $HELM_REPO_PASSWORD" -X PUT $INDEX_URL \
 -d "
 {
   \"sha\": \"$SHA\",
